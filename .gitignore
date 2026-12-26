@@ -1,0 +1,12 @@
+.env
+.env.local
+bin/
+obj/
+node_modules/
+dist/
+.vs/
+*.user
+*.tsbuildinfo
+TestResults/
+test-results/
+playwright-report/
