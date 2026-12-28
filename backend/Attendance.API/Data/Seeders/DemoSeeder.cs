@@ -50,7 +50,7 @@ public class DemoSeeder(AppDbContext db)
         DeviceType[] types =
         [
             new() { Code = "RONALD_JACK", Name = "Ronald Jack", Description = metadataOnly },
-            new() { Code = "ZKTECO", Name = "ZKTeco", Description = metadataOnly },
+            new() { Code = "ZKTECO", Name = "ZKTeco", Description = "Đọc log chấm công qua TCP, cổng mặc định 4370." },
             new() { Code = "BIOSTAR", Name = "BioStar", Description = metadataOnly },
         ];
 

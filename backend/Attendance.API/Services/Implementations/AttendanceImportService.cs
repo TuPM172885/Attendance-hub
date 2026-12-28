@@ -46,7 +46,7 @@ public class AttendanceImportService(AppDbContext db, PreviewStore previews, Tim
         var valid = rows.Where(r => r.Status == ImportRowStatus.Valid).Select(r => r.Event!).ToList();
         var failed = rows.Count(r => r.Status == ImportRowStatus.Error);
         var skipped = rows.Count - valid.Count - failed;
-        var batch = previews.Add(SyncType.Import, valid, failed, skipped, device: null);
+        var batch = previews.Add(SyncType.Import, valid, failed, skipped, device: null, isSimulated: false);
 
         // Every status stays visible in the sample even when one of them fills the start of the file.
         var errors = rows.Where(r => r.Status == ImportRowStatus.Error).Take(SampleErrors).ToList();

@@ -17,6 +17,7 @@ export function useLookups() {
     types: types.data?.map((item) => ({ value: item.id, label: item.name })) ?? [],
     organizations: organizations.data?.map((item) => ({ value: item.id, label: codeLabel(item.code, item.name) })) ?? [],
     locations: locations.data?.map((item) => ({ value: item.id, label: codeLabel(item.code, item.name) })) ?? [],
+    zkTecoTypeId: types.data?.find((item) => item.code === 'ZKTECO')?.id,
     loading: types.isLoading || organizations.isLoading || locations.isLoading,
     error: types.error ?? organizations.error ?? locations.error,
   }

@@ -110,12 +110,16 @@ export interface ManualConnectRequest {
   deviceTypeId: number
   ipAddress: string
   port: number
+  password: string | null
   attendanceCode: string | null
-  fromDate: string
-  toDate: string
+  /** Null reads everything on the device; only real devices accept it. */
+  fromDate: string | null
+  toDate: string | null
 }
 
 export interface ManualPreviewItem {
+  /** Added by the client: two punches can be equal in every other field. */
+  rowNumber: number
   deviceId: number
   eventTime: string
   ipAddress: string

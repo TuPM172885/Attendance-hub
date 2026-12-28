@@ -1,4 +1,5 @@
 using Attendance.API.Integrations.AttendanceDevices;
+using Attendance.API.Integrations.AttendanceDevices.ZkTeco;
 using Attendance.API.Services.Implementations;
 using Attendance.API.Services.Interfaces;
 using Attendance.API.Services.Previews;
@@ -18,7 +19,9 @@ public static class ServiceRegistration
         services.AddScoped<IAttendanceImportService, AttendanceImportService>();
         services.AddScoped<IAttendancePersistenceService, AttendancePersistenceService>();
         services.AddScoped<IManualSyncService, ManualSyncService>();
-        services.AddSingleton<IAttendanceDeviceReader, MockAttendanceDeviceReader>();
+        services.AddSingleton<MockAttendanceDeviceReader>();
+        services.AddSingleton<ZkTecoDeviceReader>();
+        services.AddSingleton<IAttendanceDeviceReader, AttendanceDeviceReaderRouter>();
         return services;
     }
 }

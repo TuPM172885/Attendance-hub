@@ -111,7 +111,8 @@ public class AttendanceRecordConfiguration : IEntityTypeConfiguration<Attendance
         b.Property(x => x.ImportStatus).HasConversion<short>().HasDefaultValue(ImportStatus.Imported).HasSentinel(ImportStatus.Imported);
         b.Property(x => x.ImportedBy).HasMaxLength(255);
         b.Property(x => x.Source).HasConversion<short>();
-        b.HasIndex(x => new { x.DeviceId, x.AttendanceCode, x.EventTime }).IsUnique();
+        b.Property(x => x.Occurrence).HasDefaultValue(1);
+        b.HasIndex(x => new { x.DeviceId, x.AttendanceCode, x.EventTime, x.Occurrence }).IsUnique();
         b.HasIndex(x => new { x.AttendanceCode, x.EventTime }).IsDescending(false, true);
         b.HasIndex(x => new { x.DeviceId, x.EventTime }).IsDescending(false, true);
         b.HasIndex(x => x.EventTime).IsDescending();

@@ -6,9 +6,7 @@ using Attendance.API.DTOs.ManualSync;
 using Attendance.API.DTOs.SyncConfigurations;
 using Attendance.API.DTOs.SyncHistories;
 using Attendance.API.Enums;
-using Attendance.API.Integrations.AttendanceDevices;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Attendance.Tests;
 
@@ -156,12 +154,12 @@ public class ManualSyncTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public void Only_the_mock_reader_is_registered_and_the_api_has_no_network_or_password_surface()
+    public async Task Only_zkteco_devices_open_a_connection()
     {
-        Assert.IsType<MockAttendanceDeviceReader>(Assert.Single(api.Services.GetServices<IAttendanceDeviceReader>()));
-        Assert.DoesNotContain(typeof(ManualConnectRequest).GetProperties(), p => p.Name.Contains("Password", StringComparison.OrdinalIgnoreCase));
-        var references = typeof(Program).Assembly.GetReferencedAssemblies().Select(a => a.Name);
-        Assert.DoesNotContain("System.Net.Http", references);
+        using var fake = new FakeZkDevice();
+        var device = await api.CreateDeviceAsync(r => (r.IpAddress, r.Port) = ("127.0.0.1", fake.Port));
+        Assert.True((await PreviewAsync(device)).IsSimulated);
+        Assert.Empty(fake.Commands);
     }
 
     private async Task UpdateAsync(DeviceDto device, Action<DeviceRequest> change)

@@ -91,6 +91,8 @@ public class AttendanceRecord
     public long DeviceId { get; set; }
     public Device Device { get; set; } = null!;
     public DateTime EventTime { get; set; }
+    /// <summary>1, 2, 3… for punches of one person that a device logged in the same second; otherwise 1.</summary>
+    public int Occurrence { get; set; } = 1;
     public ImportStatus ImportStatus { get; set; }
     public required string ImportedBy { get; set; }
     public DateTime ImportedAt { get; set; }

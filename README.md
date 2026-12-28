@@ -3,7 +3,7 @@
 Ứng dụng quản lý thiết bị và dữ liệu chấm công: ASP.NET Core (.NET 10) + PostgreSQL 16 + React/TypeScript.
 Đặc tả: [docs/Attendance-MVP-Implementation-Plan.md](docs/Attendance-MVP-Implementation-Plan.md). Prototype giao diện: [docs/Attendance-MVP.html](docs/Attendance-MVP.html).
 
-> **Phần giả lập.** Ứng dụng chưa tích hợp phần cứng. "Đồng bộ thủ công" sinh 4 bản ghi mẫu trong backend và không mở kết nối mạng tới IP được nhập.
+> **Phần giả lập.** "Đồng bộ thủ công" đọc log thật với loại máy **ZKTeco** (xem [Kết nối máy ZKTeco](#kết-nối-máy-zkteco)). Các loại máy khác vẫn sinh 4 bản ghi mẫu trong backend và không mở kết nối mạng.
 > Lịch chạy chỉ được lưu lại, không có scheduler hay background worker. Chưa có đăng nhập, mọi thao tác ghi nhận dưới tên `admin@example.test`.
 > Chỉ chạy local với dữ liệu giả, không đưa ra Internet.
 
@@ -78,6 +78,20 @@ dotnet run --project Attendance.API -- --seed-demo
 
 `docker compose down` giữ nguyên dữ liệu; `docker compose down -v` xóa cả database.
 
+## Kết nối máy ZKTeco
+
+Backend kết nối TCP tới IP và cổng (mặc định 4370) của thiết bị đã khai báo, tải **toàn bộ** log. Chọn ngày hoặc nhập mã chấm công nếu chỉ muốn lấy một phần. Mỗi lần chấm là một bản ghi; đồng bộ lại chỉ thêm bản ghi chưa có. Chỉ đọc: không xóa log, không đổi cài đặt, không khóa máy.
+
+- **Mật khẩu** là comm key dạng số của máy, để trống nếu máy không đặt. Chỉ dùng cho lần kết nối đó, không lưu và không ghi log.
+- **Giờ trên máy** được coi là giờ Việt Nam.
+- Giao thức không lọc được theo ngày, nên lần nào cũng tải hết log rồi mới lọc. Giới hạn 45 giây. Bảng xem trước chỉ hiện 1.000 bản ghi mới nhất.
+- Bản ghi có ngày không tồn tại hoặc thiếu mã người dùng bị bỏ qua và ghi cảnh báo vào log của API.
+- Firmware cũ dùng bản ghi 8 byte chưa được hỗ trợ và báo `DEVICE_PROTOCOL_ERROR`.
+- Adapter đã thử với simulator, **chưa thử với máy thật**.
+
+Thử không cần phần cứng: chạy [zkteco-simulator-app](https://github.com/samananias/zkteco-simulator-app) với `ZK_TIME_ZONE=Asia/Ho_Chi_Minh`, rồi tạo thiết bị loại ZKTeco, IP `127.0.0.1`, cổng `4370`.
+Simulator (bản `7d561ff`) có ba giới hạn: để `ZK_COMM_KEY=0`, giữ `ZK_READ_MODE=direct`, và không quá 1.638 log. Ba phần này được kiểm bằng máy giả trong `Attendance.Tests/FakeZkDevice.cs`.
+
 ## Kiểm thử
 
 Dừng API đang chạy trước khi build hoặc test, vì Windows khóa file DLL đang dùng.
@@ -116,6 +130,6 @@ Unique index `(ip_address, port)` được khai báo tay trong `InitialCreate`, 
 
 ## Hạn chế đã biết
 
-- Khóa chống trùng là (thiết bị, mã chấm công, thời điểm). Cần xem lại khi thiết bị thật cung cấp mã sự kiện.
+- Khóa chống trùng là (thiết bị, mã chấm công, thời điểm, lần thứ mấy trong cùng giây). Các lượt chấm trùng giây trên máy đều được lưu; import CSV vẫn coi dòng trùng là một.
 - Cặp IP/cổng là duy nhất toàn hệ thống, chưa hỗ trợ nhiều mạng LAN trùng dải IP.
 - Bộ nhớ xem trước chỉ đúng khi chạy một instance API.

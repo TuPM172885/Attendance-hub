@@ -49,13 +49,12 @@ public class AttendancePersistenceService(AppDbContext db, PreviewStore previews
 
         var startedAt = clock.GetUtcNow().UtcDateTime;
         var source = singleDevice?.DeviceName ?? (batch.Type == SyncType.Import ? "Import CSV" : "Đồng bộ thủ công");
-        var simulated = batch.Type != SyncType.Import;
         // Reserves the operation id. A concurrent submit waits here for the first transaction, then gets no row.
         var reserved = await db.Database.SqlQuery<long>($"""
             INSERT INTO sync_histories (device_id, source_name, status, message, total_records, success_records, failed_records,
                 skipped_records, started_at, completed_at, sync_type, executed_by, is_simulated, operation_id)
             VALUES ({singleDevice?.Id}, {source}, {(short)SyncStatus.Success}, '', 0, 0, 0, 0,
-                {startedAt}, {startedAt}, {(short)batch.Type}, {user.Email}, {simulated}, {batch.Id})
+                {startedAt}, {startedAt}, {(short)batch.Type}, {user.Email}, {batch.IsSimulated}, {batch.Id})
             ON CONFLICT (operation_id) DO NOTHING
             RETURNING id AS "Value"
             """).ToListAsync(ct);
@@ -68,15 +67,17 @@ public class AttendancePersistenceService(AppDbContext db, PreviewStore previews
         var codes = events.Select(e => e.AttendanceCode).ToArray();
         var ids = events.Select(e => e.DeviceId).ToArray();
         var times = events.Select(e => e.EventTime).ToArray();
+        // Equal punches in one batch are numbered, so each is kept and a repeated sync still finds all of them stored.
         // Ordered so that two overlapping batches take index locks in the same sequence and cannot deadlock.
         var inserted = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO attendance_records (attendance_code, device_id, event_time, import_status, imported_by, imported_at,
-                sync_history_id, source, created_at)
+                sync_history_id, source, created_at, occurrence)
             SELECT code, device_id, event_time, {(short)ImportStatus.Imported}, {user.Email}, {startedAt},
-                {historyId}, {(short)batch.Type}, {startedAt}
+                {historyId}, {(short)batch.Type}, {startedAt},
+                row_number() OVER (PARTITION BY device_id, code, event_time)
             FROM unnest({codes}, {ids}, {times}) AS row(code, device_id, event_time)
             ORDER BY device_id, code, event_time
-            ON CONFLICT (device_id, attendance_code, event_time) DO NOTHING
+            ON CONFLICT (device_id, attendance_code, event_time, occurrence) DO NOTHING
             """, ct);
 
         var failed = batch.FailedCount + (batch.Events.Count - events.Count);

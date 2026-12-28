@@ -66,6 +66,12 @@ namespace Attendance.API.Migrations
                         .HasColumnType("character varying(255)")
                         .HasColumnName("imported_by");
 
+                    b.Property<int>("Occurrence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("occurrence");
+
                     b.Property<short>("Source")
                         .HasColumnType("smallint")
                         .HasColumnName("source");
@@ -92,9 +98,9 @@ namespace Attendance.API.Migrations
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_attendance_records_device_id_event_time");
 
-                    b.HasIndex("DeviceId", "AttendanceCode", "EventTime")
+                    b.HasIndex("DeviceId", "AttendanceCode", "EventTime", "Occurrence")
                         .IsUnique()
-                        .HasDatabaseName("ix_attendance_records_device_id_attendance_code_event_time");
+                        .HasDatabaseName("ix_attendance_records_device_id_attendance_code_event_time_occ~");
 
                     b.ToTable("attendance_records", t =>
                         {

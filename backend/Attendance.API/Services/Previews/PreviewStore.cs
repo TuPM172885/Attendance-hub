@@ -13,22 +13,24 @@ public record DeviceSnapshot(long DeviceId, IPAddress IpAddress, int Port, long 
 /// <summary>Immutable batch the server validated. Commits read only this, never rows or counts sent by the client.</summary>
 public record PreviewBatch(
     Guid Id, SyncType Type, DateTime ExpiresAt, IReadOnlyList<PreviewEvent> Events,
-    int FailedCount, int SkippedCount, DeviceSnapshot? Device);
+    int FailedCount, int SkippedCount, DeviceSnapshot? Device, bool IsSimulated);
 
 /// <summary>Single-instance memory store. Previews are lost on restart and simply have to be taken again.</summary>
 public sealed class PreviewStore(TimeProvider clock) : IDisposable
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
 
-    // The unit is one row. Each entry costs at least 100, which also caps the number of previews at 2,000.
-    private const int Capacity = 200_000;
+    // The unit is one row. Each entry costs at least 100, which also caps the number of previews at 10,000.
+    // Leaves room for several complete device logs of 100,000 rows each.
+    private const int Capacity = 1_000_000;
     private const int MinimumEntrySize = 100;
 
     private readonly MemoryCache _cache = new(new MemoryCacheOptions { SizeLimit = Capacity });
 
-    public PreviewBatch Add(SyncType type, IReadOnlyList<PreviewEvent> events, int failed, int skipped, DeviceSnapshot? device)
+    public PreviewBatch Add(SyncType type, IReadOnlyList<PreviewEvent> events, int failed, int skipped, DeviceSnapshot? device,
+        bool isSimulated)
     {
-        var batch = new PreviewBatch(Guid.NewGuid(), type, clock.GetUtcNow().UtcDateTime + Lifetime, events, failed, skipped, device);
+        var batch = new PreviewBatch(Guid.NewGuid(), type, clock.GetUtcNow().UtcDateTime + Lifetime, events, failed, skipped, device, isSimulated);
         _cache.Set(batch.Id, batch, new MemoryCacheEntryOptions
         {
             AbsoluteExpirationRelativeToNow = Lifetime,

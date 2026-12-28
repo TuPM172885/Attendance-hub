@@ -9,7 +9,7 @@ import { Notice, PageHead } from '../../components/ui'
 import { useLookups } from '../../services/lookups'
 import { invalidateBusinessData } from '../../services/queryClient'
 import type { Device, ManualPreview, ManualPreviewItem } from '../../types'
-import { formatCalendarDate, formatDateTime, todayInVietnam } from '../../utils/format'
+import { formatCalendarDate, formatDateTime, formatNumber, todayInVietnam } from '../../utils/format'
 import { isIpAddress } from '../../utils/validation'
 import { useDeviceOptions } from '../devices/api'
 import { connectDevice, executeManualSync } from './api'
@@ -33,8 +33,8 @@ interface Values {
   port: number
   password?: string
   attendanceCode?: string
-  fromDate: Dayjs
-  toDate: Dayjs
+  fromDate?: Dayjs | null
+  toDate?: Dayjs | null
 }
 
 const endpointOf = (device: Device) => ({
@@ -53,19 +53,22 @@ export function ManualSyncPage() {
 
   const connect = useMutation({
     mutationFn: ({ values }: { values: Values; revision: number }) => connectDevice({
-      // The password never leaves the browser: there is no real device to send it to.
       deviceId: values.deviceId ?? null,
       deviceTypeId: values.deviceTypeId,
       ipAddress: values.ipAddress,
       port: values.port,
+      // Simulated types have no device to send a password to, so it stays in the browser.
+      password: values.deviceTypeId === lookups.zkTecoTypeId ? values.password?.trim() || null : null,
       attendanceCode: values.attendanceCode?.trim() || null,
-      fromDate: values.fromDate.format('YYYY-MM-DD'),
-      toDate: values.toDate.format('YYYY-MM-DD'),
+      fromDate: values.fromDate?.format('YYYY-MM-DD') ?? null,
+      toDate: values.toDate?.format('YYYY-MM-DD') ?? null,
     }),
     onSuccess: (result, sent) => {
       if (sent.revision !== revision.current) return
       setPreview(result)
-      message.success(`Kết nối giả lập thành công · ${result.totalRecords} bản ghi mẫu`)
+      message.success(result.isSimulated
+        ? `Kết nối giả lập thành công · ${result.totalRecords} bản ghi mẫu`
+        : `Kết nối thành công · ${result.totalRecords} bản ghi`)
       return invalidateBusinessData()
     },
   })
@@ -91,11 +94,21 @@ export function ManualSyncPage() {
     if (firstDevice && !form.isFieldsTouched()) form.setFieldsValue(endpointOf(firstDevice))
   }, [firstDevice, form])
 
+  const typeId = Form.useWatch('deviceTypeId', form)
+  const isReal = typeId !== undefined && typeId === lookups.zkTecoTypeId
+  // A real device gives its whole log unless dates are picked; sample data always needs a day.
+  useEffect(() => {
+    const day = isReal ? null : dayjs(todayInVietnam())
+    form.setFieldsValue({ fromDate: day, toDate: day })
+  }, [isReal, form])
+
   const error = connect.error ?? execute.error ?? devices.error ?? lookups.error
   return (
     <>
       <PageHead title="Đồng bộ thủ công" subtitle="Truy xuất bản ghi chấm công từ thiết bị đã khai báo." />
-      <Notice kind="warning">Chế độ giả lập: không gửi thông tin mạng hoặc mật khẩu tới máy chấm công. Dữ liệu trả về là dữ liệu mẫu.</Notice>
+      {isReal
+        ? <Notice>Kết nối trực tiếp tới máy ZKTeco để đọc log. Dữ liệu trên máy không bị xóa hay thay đổi.</Notice>
+        : <Notice kind="warning">Chế độ giả lập: không gửi thông tin mạng hoặc mật khẩu tới máy chấm công. Dữ liệu trả về là dữ liệu mẫu.</Notice>}
       {error && <Notice kind="error">{error.message}</Notice>}
       <Form
         form={form} className="panel" layout="vertical" disabled={connect.isPending || execute.isPending}
@@ -138,35 +151,40 @@ export function ManualSyncPage() {
           </Form.Item>
           <Form.Item name="password" label="Mật khẩu"><Input.Password placeholder="Không bắt buộc" autoComplete="off" /></Form.Item>
           <Form.Item name="attendanceCode" label="Mã chấm công"><Input maxLength={50} placeholder="Để trống lấy tất cả" /></Form.Item>
-          <Form.Item name="fromDate" label="Từ ngày" rules={[{ required: true, message: 'Chọn từ ngày' }]}>
-            <DatePicker format="DD/MM/YYYY" allowClear={false} />
+          <Form.Item name="fromDate" label="Từ ngày" rules={[{ required: !isReal, message: 'Chọn từ ngày' }]}>
+            <DatePicker format="DD/MM/YYYY" allowClear={isReal} placeholder={isReal ? 'Để trống lấy tất cả' : undefined} />
           </Form.Item>
           <Form.Item
             name="toDate" label="Đến ngày" dependencies={['fromDate']}
-            rules={[{ required: true, message: 'Chọn đến ngày' }, ({ getFieldValue }) => ({
+            rules={[{ required: !isReal, message: 'Chọn đến ngày' }, ({ getFieldValue }) => ({
               validator: (_, value?: Dayjs) => {
                 const days = value && getFieldValue('fromDate') ? value.diff(getFieldValue('fromDate'), 'day') : 0
                 if (days < 0) return Promise.reject(new Error('Đến ngày phải sau từ ngày'))
-                if (days >= MAX_DAYS) return Promise.reject(new Error(`Tối đa ${MAX_DAYS} ngày`))
+                if (!isReal && days >= MAX_DAYS) return Promise.reject(new Error(`Tối đa ${MAX_DAYS} ngày`))
                 return Promise.resolve()
               },
             })]}
           >
-            <DatePicker format="DD/MM/YYYY" allowClear={false} />
+            <DatePicker format="DD/MM/YYYY" allowClear={isReal} placeholder={isReal ? 'Để trống lấy tất cả' : undefined} />
           </Form.Item>
           <div className="spanall actions right">
-            <Button type="primary" htmlType="submit" icon={<Icon name="wifi" />} loading={connect.isPending}>Kết nối giả lập</Button>
+            <Button type="primary" htmlType="submit" icon={<Icon name="wifi" />} loading={connect.isPending}>{isReal ? 'Kết nối thiết bị' : 'Kết nối giả lập'}</Button>
           </div>
         </div>
       </Form>
+      {preview && preview.items.length < preview.totalRecords && (
+        <Notice>Bảng chỉ hiện {formatNumber(preview.items.length)} bản ghi mới nhất. Khi đồng bộ, cả {formatNumber(preview.totalRecords)} bản ghi đều được lưu.</Notice>
+      )}
       <DataTable
-        tableKey="manual" heading="Dữ liệu truy xuất" columns={columns} rowKey={(r) => `${r.deviceUserId}-${r.eventTime}`}
-        rows={preview?.items ?? []} loading={connect.isPending}
-        emptyTitle="Chưa có dữ liệu truy xuất" emptySubtitle="Nhấn Kết nối giả lập để xem dữ liệu mẫu."
+        tableKey="manual" heading="Dữ liệu truy xuất" columns={columns} rowKey={(r) => r.rowNumber}
+        rows={preview?.items ?? []} count={preview?.totalRecords} loading={connect.isPending}
+        emptyTitle="Chưa có dữ liệu truy xuất" emptySubtitle={preview
+          ? 'Thiết bị không có bản ghi nào khớp điều kiện.'
+          : isReal ? 'Nhấn Kết nối thiết bị để đọc log chấm công.' : 'Nhấn Kết nối giả lập để xem dữ liệu mẫu.'}
         toolbar={(
           <>
             <Button
-              type="primary" icon={<Icon name="sync" />} disabled={!preview} loading={execute.isPending}
+              type="primary" icon={<Icon name="sync" />} disabled={!preview?.totalRecords} loading={execute.isPending}
               onClick={() => preview && execute.mutate(preview.previewId)}
             >
               Đồng bộ dữ liệu

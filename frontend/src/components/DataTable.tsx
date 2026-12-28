@@ -45,7 +45,7 @@ interface Props<T> {
   emptySubtitle?: string
   /** Server-side list: result of the list query plus the URL state that drives it. */
   list?: { query: { data?: PagedResult<T>; error: Error | null; isFetching: boolean; refetch: () => unknown }; params: ListParams }
-  /** Fixed rows (previews): no paging or sorting. */
+  /** Fixed rows (previews): paged in the browser, no sorting. */
   rows?: T[]
   count?: number
   loading?: boolean
@@ -110,7 +110,7 @@ export function DataTable<T extends object>(props: Props<T>) {
         columns={tableColumns}
         dataSource={list?.query.error ? [] : data?.items ?? rows ?? []}
         rowKey={rowKey}
-        pagination={false}
+        pagination={rows ? { pageSize: 100, hideOnSinglePage: true, showSizeChanger: false } : false}
         loading={loading ?? list?.query.isFetching ?? false}
         scroll={{ x: 'max-content', y: '65vh' }}
         showSorterTooltip={false}
